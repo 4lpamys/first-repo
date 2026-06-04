@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Snake + Coins & Skins</title>
+<style>
+:root{--bg:#0b1220;--panel:#0f1724;--food:#ff6b6b;--text:#e6eef8;}
+html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;background:var(--bg);color:var(--text);display:flex;align-items:center;justify-content:center}
+.wrap{width:960px;max-width:96vw;background:linear-gradient(180deg,rgba(255,255,255,.02),transparent);border-radius:12px;padding:18px;box-shadow:0 8px 30px rgba(2,6,23,.7);position:relative}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+header h1{font-size:20px;margin:0}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{background:#0f1724;color:var(--text);border:1px solid rgba(255,255,255,.06);padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px}
+button:active{transform:translateY(1px)}
+.info{font-size:13px;opacity:.9}
+.play-area{min-height:540px}
+#gameScreen{display:flex;gap:18px}
+canvas{background:linear-gradient(180deg,#08101a,#061018);border-radius:8px;display:block}
+aside{width:280px;min-width:240px}
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.02),transparent);padding:12px;border-radius:8px;margin-bottom:10px}
+.score{font-size:30px;font-weight:700;margin:6px 0}
+.meta{font-size:13px;color:#9fb0d6;margin-top:4px}
+.hint{margin-top:8px;font-size:13px;color:#9fb0d6}
+footer{margin-top:12px;font-size:12px;color:#9fb0d6;text-align:right}
+.coins-row{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:13px}
+.coins-label{display:flex;align-items:center;gap:6px}
+.coin-icon{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff7c4,#f4b400);box-shadow:0 0 6px rgba(255,209,102,.8)}
+.shop-item{display:flex;align-items:center;justify-content:space-between;margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(15,23,36,.9);font-size:12px}
+.shop-left{display:flex;align-items:center;gap:6px}
+.skin-swatch{width:18px;height:18px;border-radius:6px;border:1px solid rgba(255,255,255,.2)}
+.shop-cost{display:flex;align-items:center;gap:4px;color:#ffd166;font-size:11px}
+.shop-cost .coin-icon{width:12px;height:12px;box-shadow:none}
+.shop-btn{font-size:11px;padding:4px 8px}
+.shop-btn[disabled]{opacity:.5;cursor:default}
+
+/* Main menu */
+.main-menu{
+  position:absolute;
+  inset:0;
+  background:radial-gradient(circle at top,#111827,#020617);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:18px;
+  z-index:5;
+}
+.main-menu-title{
+  font-size:26px;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  margin-bottom:18px;
+}
+.menu-button{
+  min-width:200px;
+  padding:10px 26px;
+  border-radius:999px;
+  border:2px solid rgba(255,255,255,.15);
+  background:linear-gradient(180deg,#111827,#020617);
+  box-shadow:0 4px 0 #020617,0 0 0 2px rgba(0,0,0,.6);
+  font-size:15px;
+  text-transform:lowercase;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+}
+.menu-button span.label{flex:1;text-align:center}
+.menu-button span.chevrons{font-size:12px;color:#facc15}
+.menu-button:hover{border-color:rgba(250,204,21,.7)}
+.menu-sub{font-size:12px;color:#9fb0d6;margin-top:8px;text-align:center}
+
+/* Full shop screen */
+#shopScreen{display:none}
+.shop-layout{
+  display:flex;
+  gap:18px;
+}
+.shop-main{
+  flex:1;
+  background:linear-gradient(180deg,rgba(15,23,42,.9),rgba(15,23,42,.6));
+  border-radius:10px;
+  padding:14px;
+}
+.shop-side{
+  width:220px;
+}
+.shop-title-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:8px;
+}
+.shop-title-row h2{
+  margin:0;
+  font-size:18px;
+}
+.badge{
+  font-size:11px;
+  padding:2px 6px;
+  border-radius:999px;
+  border:1px solid rgba(148,163,184,.6);
+  color:#9fb0d6;
+}
+</style>
+</head>
+<body>
+<div class="wrap" role="application" aria-label="Snake game">
+  <!-- MAIN MENU -->
+  <div id="mainMenu" class="main-menu">
+    <div class="main-menu-title">Snake</div>
+    <button id="menuStart" class="menu-button">
+      <span class="chevrons">«</span><span class="label">start</span><span class="chevrons">»</span>
+    </button>
+    <button id="menuShop" class="menu-button">
+      <span class="chevrons">«</span><span class="label">shop</span><span class="chevrons">»</span>
+    </button>
+    <div class="menu-sub">use coins to unlock skins · progress saved locally</div>
+  </div>
+
+  <!-- HEADER (used in both game and shop views) -->
+  <header>
+    <h1>Snake</h1>
+    <div class="controls">
+      <div class="info">Arrows / WASD — P: pause — R: restart</div>
+      <button id="startBtn">Start</button>
+      <button id="pauseBtn">Pause</button>
+      <button id="headerMenuBtn">Main Menu</button>
+      <button id="headerShopBtn">Shop</button>
+    </div>
+  </header>
+
+  <div class="play-area">
+    <!-- GAME VIEW -->
+    <div id="gameScreen">
+      <canvas id="game" width="540" height="540" aria-label="Game canvas"></canvas>
+      <aside>
+        <div class="panel">
+          <div>Score</div>
+          <div class="score" id="score">0</div>
+          <div class="meta">High: <span id="high">0</span></div>
+
+          <div class="coins-row">
+            <div class="coins-label">
+              <span class="coin-icon"></span><span>Coins</span>
+            </div>
+            <div><span id="coins">0</span></div>
+          </div>
+
+          <div class="hint">Eat red food to grow. Golden coins spawn sometimes. Coins are used in the shop.</div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- SHOP VIEW (no canvas, bigger) -->
+    <div id="shopScreen">
+      <div class="shop-layout">
+        <div class="shop-main">
+          <div class="shop-title-row">
+            <h2>Skin Shop</h2>
+            <span class="badge" id="shopCoinsBadge"><span class="coin-icon"></span> <span id="shopCoinsValue">0</span></span>
+          </div>
+          <div class="meta">Buy & equip skins with coins. Changes apply to the next games you play.</div>
+          <div id="shopList">
+            <div class="shop-item" data-skin-id="classic">
+              <div class="shop-left">
+                <div class="skin-swatch" style="background:#7efc6e"></div><div>Classic Green</div>
+              </div>
+              <button class="shop-btn" data-action="use">Using</button>
+            </div>
+
+            <div class="shop-item" data-skin-id="sunny">
+              <div class="shop-left">
+                <div class="skin-swatch" style="background:#ffd166"></div><div>Sunny</div>
+              </div>
+              <div class="shop-cost">
+                <span class="coin-icon"></span><span>10</span>
+                <button class="shop-btn" data-action="buy">Buy</button>
+                <button class="shop-btn" data-action="use" style="display:none">Use</button>
+              </div>
+            </div>
+
+            <div class="shop-item" data-skin-id="ocean">
+              <div class="shop-left">
+                <div class="skin-swatch" style="background:#6ec6ff"></div><div>Ocean</div>
+              </div>
+              <div class="shop-cost">
+                <span class="coin-icon"></span><span>15</span>
+                <button class="shop-btn" data-action="buy">Buy</button>
+                <button class="shop-btn" data-action="use" style="display:none">Use</button>
+              </div>
+            </div>
+
+            <div class="shop-item" data-skin-id="ember">
+              <div class="shop-left">
+                <div class="skin-swatch" style="background:#ff6b6b"></div><div>Ember</div>
+              </div>
+              <div class="shop-cost">
+                <span class="coin-icon"></span><span>20</span>
+                <button class="shop-btn" data-action="buy">Buy</button>
+                <button class="shop-btn" data-action="use" style="display:none">Use</button>
+              </div>
+            </div>
+
+            <div class="shop-item" data-skin-id="mystic">
+              <div class="shop-left">
+                <div class="skin-swatch" style="background:#c39cff"></div><div>Mystic</div>
+              </div>
+              <div class="shop-cost">
+                <span class="coin-icon"></span><span>25</span>
+                <button class="shop-btn" data-action="buy">Buy</button>
+                <button class="shop-btn" data-action="use" style="display:none">Use</button>
+              </div>
+            </div>
+
+            <div class="shop-item" data-skin-id="ghost">
+              <div class="shop-left">
+                <div class="skin-swatch" style="background:#ffffff"></div><div>Ghost</div>
+              </div>
+              <div class="shop-cost">
+                <span class="coin-icon"></span><span>30</span>
+                <button class="shop-btn" data-action="buy">Buy</button>
+                <button class="shop-btn" data-action="use" style="display:none">Use</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="shop-side">
+          <div class="panel">
+            <div style="font-size:14px;font-weight:600;margin-bottom:4px">How it works</div>
+            <div class="meta">Play games to earn coins. Each coin is permanent and can be spent on any skin.</div>
+            <div class="hint">Skins affect only appearance. Current skin will be used in your next game.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Single-file version — main menu · game · shop views</footer>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const menuBtn = document.getElementById('headerMenuBtn');
+  const headerShopBtn = document.getElementById('headerShopBtn');
+  const scoreEl = document.getElementById('score');
+  const highEl  = document.getElementById('high');
+  const coinsEl = document.getElementById('coins');
+  const shopCoinsValue = document.getElementById('shopCoinsValue');
+  const shopList = document.getElementById('shopList');
+  const mainMenu = document.getElementById('mainMenu');
+  const menuStart = document.getElementById('menuStart');
+  const menuShop  = document.getElementById('menuShop');
+  const gameScreen = document.getElementById('gameScreen');
+  const shopScreen = document.getElementById('shopScreen');
+
+  const size = 27;
+  const canvasSize = Math.min(canvas.width, canvas.height);
+  const cell = Math.floor(canvasSize / size);
+  canvas.width = canvasSize; canvas.height = canvasSize;
+
+  let snake = [];
+  let dir = {x:1,y:0};
+  let nextDir = {x:1,y:0};
+  let food = null;
+  let coin = null;
+  let coinLifetime = 0;
+  let running = false;
+  let paused = false;
+  let score = 0;
+  let coins = 0;
+  const BASE_SPEED = 120;
+  let speed = BASE_SPEED;
+  let tickTimer = null;
+
+  const COIN_SPAWN_CHANCE = 0.05;
+  const COIN_LIFETIME = 180;
+
+  const HS_KEY   = 'snake_high_v1';
+  const COIN_KEY = 'snake_coins_v1';
+  const SKIN_KEY = 'snake_skins_owned_v1';
+  const ACTIVE_SKIN_KEY = 'snake_active_skin_v1';
+
+  const SKINS = {
+    classic:{id:'classic',name:'Classic Green',color:'#7efc6e',cost:0},
+    sunny:{id:'sunny',name:'Sunny',color:'#ffd166',cost:10},
+    ocean:{id:'ocean',name:'Ocean',color:'#6ec6ff',cost:15},
+    ember:{id:'ember',name:'Ember',color:'#ff6b6b',cost:20},
+    mystic:{id:'mystic',name:'Mystic',color:'#c39cff',cost:25},
+    ghost:{id:'ghost',name:'Ghost',color:'#ffffff',cost:30},
+  };
+
+  const getHigh  = () => parseInt(localStorage.getItem(HS_KEY) || '0',10);
+  const setHigh  = v => localStorage.setItem(HS_KEY,String(v));
+  const getCoins = () => parseInt(localStorage.getItem(COIN_KEY)||'0',10);
+  const setCoins = v => localStorage.setItem(COIN_KEY,String(v));
+  const getOwnedSkins = () => {
+    const raw = localStorage.getItem(SKIN_KEY);
+    if (!raw) return {classic:true};
+    try{const o=JSON.parse(raw);o.classic=true;return o;}catch{return{classic:true};}
+  };
+  const setOwnedSkins = o => {
+    o.classic=true;
+    localStorage.setItem(SKIN_KEY,JSON.stringify(o));
+  };
+  const getActiveSkinId = () => localStorage.getItem(ACTIVE_SKIN_KEY)||'classic';
+  const setActiveSkinId = id => localStorage.setItem(ACTIVE_SKIN_KEY,id);
+
+  highEl.textContent = getHigh();
+  coins = getCoins();
+  coinsEl.textContent = coins;
+  shopCoinsValue.textContent = coins;
+  let ownedSkins = getOwnedSkins();
+  let activeSkinId = getActiveSkinId();
+  if (!ownedSkins[activeSkinId]) activeSkinId='classic';
+  setActiveSkinId(activeSkinId);
+
+  const getActiveColor = () => SKINS[activeSkinId].color;
+
+  function updateShopUI(){
+    document.querySelectorAll('.shop-item').forEach(item=>{
+      const id = item.dataset.skinId;
+      const skin = SKINS[id];
+      if(!skin) return;
+      const buyBtn = item.querySelector('[data-action="buy"]');
+      const useBtn = item.querySelector('[data-action="use"]');
+
+      if (skin.cost === 0) {
+        if (buyBtn) buyBtn.style.display = 'none';
+        if (useBtn) {
+          useBtn.style.display = 'inline-block';
+          useBtn.disabled = (activeSkinId === id);
+          useBtn.textContent = activeSkinId === id ? 'Using' : 'Use';
+        }
+      } else if (ownedSkins[id]) {
+        if (buyBtn) buyBtn.style.display = 'none';
+        if (useBtn) {
+          useBtn.style.display = 'inline-block';
+          useBtn.disabled = (activeSkinId === id);
+          useBtn.textContent = activeSkinId === id ? 'Using' : 'Use';
+        }
+      } else {
+        if (useBtn) useBtn.style.display = 'none';
+        if (buyBtn) {
+          buyBtn.style.display = 'inline-block';
+          buyBtn.disabled = coins < skin.cost;
+          buyBtn.textContent = coins < skin.cost ? 'Locked' : 'Buy';
+        }
+      }
+    });
+  }
+
+  function setActiveSkin(id){
+    if(!SKINS[id] || !ownedSkins[id]) return;
+    activeSkinId = id;
+    setActiveSkinId(id);
+    updateShopUI();
+    // no need to redraw immediately; applies to next game frames
+  }
+
+  shopList.addEventListener('click',e=>{
+    const btn = e.target.closest('button'); if(!btn)return;
+    const item = btn.closest('.shop-item'); if(!item)return;
+    const id = item.dataset.skinId;
+    const action = btn.dataset.action;
+    const skin = SKINS[id]; if(!skin)return;
+
+    if (action === 'buy') {
+      if (ownedSkins[id]) return;
+      if (coins < skin.cost) return;
+      coins -= skin.cost;
+      coinsEl.textContent = coins;
+      shopCoinsValue.textContent = coins;
+      setCoins(coins);
+      ownedSkins[id] = true;
+      setOwnedSkins(ownedSkins);
+      setActiveSkin(id);
+    } else if (action === 'use') {
+      setActiveSkin(id);
+    }
+  });
+
+  updateShopUI();
+
+  // -------- Views: main menu / game / shop --------
+
+  function showMainMenu(){
+    stopTickTimer();
+    running = false;
+    paused = false;
+    mainMenu.style.display = 'flex';
+    gameScreen.style.display = 'none';
+    shopScreen.style.display = 'none';
+  }
+
+  function showGame(){
+    mainMenu.style.display = 'none';
+    gameScreen.style.display = 'flex';
+    shopScreen.style.display = 'none';
+  }
+
+  function showShop(){
+    stopTickTimer();
+    running = false;
+    paused = false;
+    mainMenu.style.display = 'none';
+    gameScreen.style.display = 'none';
+    shopScreen.style.display = 'block';
+    shopCoinsValue.textContent = coins;
+    updateShopUI();
+  }
+
+  menuStart.addEventListener('click', () => {
+    showGame();
+    start(); // will reset and start game loop
+  });
+
+  menuShop.addEventListener('click', () => {
+    showShop();
+  });
+
+  menuBtn.addEventListener('click', () => {
+    showMainMenu();
+  });
+
+  headerShopBtn.addEventListener('click', () => {
+    showShop();
+  });
+
+  // -------- Game logic --------
+
+  function resetGameState(){
+    speed = BASE_SPEED;
+    clearInterval(tickTimer); tickTimer=null;
+    const sx = Math.floor(size/2), sy = Math.floor(size/2);
+    snake = [{x:sx-1,y:sy},{x:sx,y:sy}];
+    dir = {x:1,y:0}; nextDir={x:1,y:0};
+    score = 0; scoreEl.textContent = score;
+    paused=false; food=null; coin=null; coinLifetime=0;
+    spawnFood();
+  }
+
+  function spawnRandomFreeCell(){
+    const taken=new Set(snake.map(s=>s.x+','+s.y));
+    if(food) taken.add(food.x+','+food.y);
+    if(coin) taken.add(coin.x+','+coin.y);
+    for(let t=0;t<1000;t++){
+      const x=Math.floor(Math.random()*size);
+      const y=Math.floor(Math.random()*size);
+      const k=x+','+y;
+      if(!taken.has(k))return{x,y};
+    }
+    return null;
+  }
+
+  function spawnFood(){ food=spawnRandomFreeCell(); }
+
+  function maybeSpawnCoin(){
+    if(coin||!running||paused)return;
+    if(Math.random()<COIN_SPAWN_CHANCE){
+      const p=spawnRandomFreeCell();
+      if(p){ coin=p; coinLifetime=COIN_LIFETIME; }
+    }
+  }
+
+  function drawCell(x,y,color,pad=1){
+    ctx.fillStyle=color;
+    ctx.fillRect(x*cell+pad,y*cell+pad,cell-pad*2,cell-pad*2);
+  }
+
+  function lighten(hex,amt){
+    try{
+      hex=hex.replace('#','');
+      if(hex.length===3)hex=hex.split('').map(c=>c+c).join('');
+      let num=parseInt(hex,16);
+      let r=(num>>16)+Math.round(255*amt);
+      let g=((num>>8)&255)+Math.round(255*amt);
+      let b=(num&255)+Math.round(255*amt);
+      r=Math.min(255,Math.max(0,r));
+      g=Math.min(255,Math.max(0,g));
+      b=Math.min(255,Math.max(0,b));
+      return'#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+    }catch{return hex;}
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.strokeStyle='rgba(255,255,255,.02)';
+    ctx.lineWidth=1;
+    for(let i=0;i<=size;i++){
+      const p=i*cell+.5;
+      ctx.beginPath();
+      ctx.moveTo(p,0);ctx.lineTo(p,canvasSize);
+      ctx.moveTo(0,p);ctx.lineTo(canvasSize,p);
+      ctx.stroke();
+    }
+    if(food) drawCell(food.x,food.y,'#ff6b6b');
+    if(coin){
+      const cx=coin.x*cell+cell/2, cy=coin.y*cell+cell/2, r=cell/2-4;
+      const g=ctx.createRadialGradient(cx,cy,2,cx,cy,r);
+      g.addColorStop(0,'#fff7c4');g.addColorStop(1,'#f4b400');
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+    }
+    const base=getActiveColor();
+    for(let i=0;i<snake.length;i++){
+      const s=snake[i]; const head=i===snake.length-1;
+      drawCell(s.x,s.y,head?lighten(base,.25):base,head?1:2);
+    }
+  }
+
+  function step(){
+    if(!running||paused)return;
+    dir=nextDir;
+    const h=snake[snake.length-1];
+    const nx=h.x+dir.x, ny=h.y+dir.y;
+    if(nx<0||nx>=size||ny<0||ny>=size) return gameOver();
+    if(snake.some(s=>s.x===nx&&s.y===ny)) return gameOver();
+    snake.push({x:nx,y:ny});
+
+    if(coin && nx===coin.x && ny===coin.y){
+      coins+=1; coinsEl.textContent=coins; shopCoinsValue.textContent=coins; setCoins(coins);
+      coin=null; coinLifetime=0; updateShopUI();
+    }
+
+    if(food && nx===food.x && ny===food.y){
+      score+=1; scoreEl.textContent=score;
+      if(score%3===0 && speed>40){ speed=Math.max(40,Math.floor(speed*0.9)); restartTickTimer(); }
+      spawnFood();
+    }else{
+      snake.shift();
+    }
+
+    if(coin){
+      coinLifetime--;
+      if(coinLifetime<=0) coin=null;
+    }else{
+      maybeSpawnCoin();
+    }
+
+    draw();
+  }
+
+  function start(){
+    if(!running){
+      resetGameState();
+      running=true; paused=false;
+      startTickTimer();
+      showGame();
+    }else if(paused){
+      paused=false; startTickTimer();
+    }
+  }
+
+  function pause(){
+    if(!running)return;
+    if(paused){ paused=false; startTickTimer(); }
+    else{ paused=true; stopTickTimer(); }
+  }
+
+  function restart(){
+    stopTickTimer();
+    running=false;
+    resetGameState();
+    draw();
+  }
+
+  function gameOver(){
+    stopTickTimer();
+    running=false; paused=false;
+    const h=getHigh();
+    if(score>h){ setHigh(score); highEl.textContent=score; }
+    draw();
+    ctx.fillStyle='rgba(0,0,0,.55)';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#fff';
+    ctx.font='18px system-ui,Segoe UI,Roboto';
+    ctx.textAlign='center';
+    ctx.fillText('Game Over — Press Start or R to Restart',canvas.width/2,canvas.height/2);
+  }
+
+  function startTickTimer(){ stopTickTimer(); tickTimer=setInterval(step,speed); }
+  function stopTickTimer(){ if(tickTimer){clearInterval(tickTimer);tickTimer=null;} }
+  function restartTickTimer(){ if(running && !paused) startTickTimer(); }
+
+  // Controls
+  window.addEventListener('keydown',e=>{
+    const k=e.key.toLowerCase();
+    if(k==='arrowup'||k==='w'){ if(dir.y!==1) nextDir={x:0,y:-1}; }
+    else if(k==='arrowdown'||k==='s'){ if(dir.y!==-1) nextDir={x:0,y:1}; }
+    else if(k==='arrowleft'||k==='a'){ if(dir.x!==1) nextDir={x:-1,y:0}; }
+    else if(k==='arrowright'||k==='d'){ if(dir.x!==-1) nextDir={x:1,y:0}; }
+    else if(k==='p'){ pause(); }
+    else if(k==='r'){ restart(); start(); }
+    else if(k==='escape'){ showMainMenu(); }
+  });
+
+  startBtn.addEventListener('click',start);
+  pauseBtn.addEventListener('click',pause);
+
+  // Start at main menu
+  showMainMenu();
+})();
+</script>
